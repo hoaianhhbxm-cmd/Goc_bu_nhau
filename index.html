@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng 2 góc bù nhau (α và π - α)</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f4f6f9;
+            font-family: Arial, sans-serif;
+        }
+        .canvas-container {
+            background-color: #ffffff;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        canvas {
+            display: block;
+            cursor: default; 
+        }
+        .instruction {
+            text-align: center;
+            margin-top: 15px;
+            color: #555;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="canvas-container">
+        <canvas id="mathCanvas" width="600" height="500"></canvas>
+        <div class="instruction">
+            👉 Nhấn giữ và kéo điểm <b>M</b> ở nửa bên phải đường tròn
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mathCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Thông số cấu hình
+        const CX = 300; 
+        const CY = 250; 
+        const RADIUS = 160; 
+        
+        // Góc ban đầu (tương đương khoảng 30 độ)
+        let mathAngle = Math.PI / 6; 
+        
+        // Biến trạng thái
+        let isDragging = false;
+        let isHovering = false;
+
+        // Bảng màu theo chuẩn hình ảnh
+        const COLOR_CIRCLE = '#f39c12'; // Cam
+        const COLOR_BLUE = '#008cba';   // Xanh lơ (cho chữ M, N, x, y)
+        const COLOR_GREEN = '#28a745';  // Xanh lá (cho OM và góc α)
+        const COLOR_RED = '#dc3545';    // Đỏ (cho ON và góc π - α)
+        const COLOR_SIN = '#8e44ad';    // Tím (cho đoạn sin và giá trị sin)
+        const COLOR_AXIS = '#333333';   // Đen (trục tọa độ)
+        const COLOR_DASH = '#555555';   // Xám đen (nét đứt)
+
+        // Hàm vẽ mũi tên
+        function drawArrowhead(ctx, x, y, angle, size = 10, color = 'black') {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - size * Math.cos(angle - Math.PI / 6), y - size * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(x - size * Math.cos(angle + Math.PI / 6), y - size * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        // Hàm vẽ chữ có viền trắng mờ để nổi bật trên các vạch kẻ
+        function drawTextOutlined(ctx, text, x, y, color, font = 'italic 20px Arial') {
+            ctx.font = font;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 4;
+            ctx.strokeText(text, x, y);
+            ctx.fillStyle = color;
+            ctx.fillText(text, x, y);
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Tính giá trị sin hiện tại (cộng 0 để tránh hiện -0.00)
+            const sinVal = (Math.sin(mathAngle) + 0).toFixed(2);
+
+            // 1. Vẽ trục tọa độ Ox, Oy
+            ctx.beginPath();
+            ctx.strokeStyle = COLOR_AXIS;
+            ctx.lineWidth = 1.5;
+            // Trục x
+            ctx.moveTo(CX - RADIUS - 60, CY);
+            ctx.lineTo(CX + RADIUS + 80, CY);
+            // Trục y
+            ctx.moveTo(CX, CY + RADIUS + 60);
+            ctx.lineTo(CX, CY - RADIUS - 70);
+            ctx.stroke();
+
+            // Mũi tên trục
+            drawArrowhead(ctx, CX + RADIUS + 80, CY, 0, 10, COLOR_AXIS); 
+            drawArrowhead(ctx, CX, CY - RADIUS - 70, -Math.PI/2, 10, COLOR_AXIS); 
+
+            // 2. Vẽ đường tròn lượng giác
+            ctx.beginPath();
+            ctx.strokeStyle = COLOR_CIRCLE;
+            ctx.lineWidth = 2.5;
+            ctx.arc(CX, CY, RADIUS, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // 3. Tính toán vị trí M và N
+            const mx = CX + RADIUS * Math.cos(mathAngle);
+            const my = CY - RADIUS * Math.sin(mathAngle); 
+            
+            // N là điểm đối xứng của M qua trục tung
+            const nx = CX - RADIUS * Math.cos(mathAngle);
+            const ny = my; // Cùng tung độ (cùng giá trị sin)
+
+            // 4. Vẽ các đường nét đứt
+            ctx.beginPath();
+            ctx.setLineDash([6, 5]);
+            ctx.strokeStyle = COLOR_DASH;
+            ctx.lineWidth = 1.5;
+            // Đường ngang MN
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(mx, my);
+            // Đường dọc từ M xuống Ox
+            ctx.moveTo(mx, my);
+            ctx.lineTo(mx, CY);
+            // Đường dọc từ N xuống Ox
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(nx, CY);
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset nét liền
+
+            // --- ĐIỂM MỚI ---
+            // 5. TÔ ĐẬM ĐOẠN HIỂN THỊ GIÁ TRỊ SIN (Từ O đến trục ngang MN)
+            ctx.beginPath();
+            ctx.strokeStyle = COLOR_SIN;
+            ctx.lineWidth = 5; // Nét dày dặn
+            ctx.moveTo(CX, CY); // Tâm O
+            ctx.lineTo(CX, my); // Giao điểm trên trục Oy
+            ctx.stroke();
+
+            // 6. Vẽ đoạn thẳng OM (Xanh lá) và ON (Đỏ)
+            ctx.beginPath();
+            ctx.strokeStyle = COLOR_GREEN;
+            ctx.lineWidth = 2.5;
+            ctx.moveTo(CX, CY);
+            ctx.lineTo(mx, my);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.strokeStyle = COLOR_RED;
+            ctx.lineWidth = 2.5;
+            ctx.moveTo(CX, CY);
+            ctx.lineTo(nx, ny);
+            ctx.stroke();
+
+            // 7. VẼ CUNG GÓC (α VÀ π - α)
+            const arcRadiusAlpha = 55;
+            const arcRadiusPiMinus = 25;
+
+            // Góc α (Xanh lá)
+            ctx.beginPath();
+            ctx.strokeStyle = COLOR_GREEN;
+            ctx.lineWidth = 2;
+            ctx.arc(CX, CY, arcRadiusAlpha, 0, -mathAngle, mathAngle > 0);
+            ctx.stroke();
+            
+            if (Math.abs(mathAngle) > 0.05) {
+                const endAlphaX = CX + arcRadiusAlpha * Math.cos(-mathAngle);
+                const endAlphaY = CY + arcRadiusAlpha * Math.sin(-mathAngle);
+                const arrowAngleAlpha = -mathAngle + (mathAngle > 0 ? -Math.PI/2 : Math.PI/2);
+                drawArrowhead(ctx, endAlphaX, endAlphaY, arrowAngleAlpha, 8, COLOR_GREEN);
+            }
+
+            // Góc π - α (Đỏ)
+            const anglePiMinus = Math.PI - mathAngle; 
+            ctx.beginPath();
+            ctx.strokeStyle = COLOR_RED;
+            ctx.lineWidth = 2;
+            ctx.arc(CX, CY, arcRadiusPiMinus, 0, -anglePiMinus, true); 
+            ctx.stroke();
+            
+            const endPiX = CX + arcRadiusPiMinus * Math.cos(-anglePiMinus);
+            const endPiY = CY + arcRadiusPiMinus * Math.sin(-anglePiMinus);
+            const arrowAnglePi = -anglePiMinus - Math.PI/2;
+            drawArrowhead(ctx, endPiX, endPiY, arrowAnglePi, 8, COLOR_RED);
+
+            // 8. Nhãn góc (α và π - α)
+            ctx.textAlign = 'center';
+            let alphaLabelX = CX + (arcRadiusAlpha - 20) * Math.cos(-mathAngle/2);
+            let alphaLabelY = CY + (arcRadiusAlpha - 20) * Math.sin(-mathAngle/2) + 6;
+            drawTextOutlined(ctx, 'α', alphaLabelX, alphaLabelY, COLOR_GREEN);
+
+            let piLabelX = CX + (arcRadiusPiMinus + 20) * Math.cos(-anglePiMinus/2);
+            let piLabelY = CY + (arcRadiusPiMinus + 20) * Math.sin(-anglePiMinus/2) - 5;
+            drawTextOutlined(ctx, 'π - α', piLabelX, piLabelY, COLOR_RED);
+
+            // 9. Chữ nhãn tĩnh
+            ctx.textAlign = 'left';
+            drawTextOutlined(ctx, 'x', CX + RADIUS + 65, CY + 25, COLOR_BLUE);
+            drawTextOutlined(ctx, 'y', CX - 25, CY - RADIUS - 45, COLOR_BLUE);
+            drawTextOutlined(ctx, 'O', CX - 22, CY + 22, COLOR_BLUE);
+            drawTextOutlined(ctx, 'A', CX + RADIUS + 10, CY + 25, COLOR_BLUE);
+
+            // 10. CHẤM VÀ HIỂN THỊ GIÁ TRỊ SIN(α) TẠI TRỤC TUNG (MÀU TÍM)
+            ctx.fillStyle = COLOR_SIN;
+            ctx.beginPath(); ctx.arc(CX, my, 6, 0, 2 * Math.PI); ctx.fill();
+            
+            ctx.textAlign = 'left';
+            // Căn chỉnh để chữ không bị đè vào đường nét đứt MN
+            let sinLabelY = (my < CY) ? my - 12 : my + 22; 
+            drawTextOutlined(ctx, `sin α = ${sinVal}`, CX + 10, sinLabelY, COLOR_SIN, 'bold 18px Arial');
+
+            // 11. Vẽ N và M
+            // Điểm N
+            ctx.fillStyle = COLOR_RED;
+            ctx.beginPath(); ctx.arc(nx, ny, 5, 0, 2 * Math.PI); ctx.fill();
+            drawTextOutlined(ctx, 'N', nx - 25, ny - 10, COLOR_BLUE);
+
+            // Điểm M (Có vầng sáng khi hover/drag)
+            if (isHovering || isDragging) {
+                ctx.beginPath(); ctx.arc(mx, my, 14, 0, 2 * Math.PI);
+                ctx.fillStyle = 'rgba(40, 167, 69, 0.2)'; ctx.fill();
+            }
+            ctx.fillStyle = COLOR_GREEN;
+            ctx.beginPath(); ctx.arc(mx, my, 6, 0, 2 * Math.PI); ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+            drawTextOutlined(ctx, 'M', mx + 10, my - 10, COLOR_BLUE);
+        }
+
+        // --- XỬ LÝ TƯƠNG TÁC (CHỈ GIỚI HẠN GÓC PHẦN TƯ I VÀ IV) ---
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function checkHover(e) {
+            const pos = getPointerPos(e);
+            const mx = CX + RADIUS * Math.cos(mathAngle);
+            const my = CY - RADIUS * Math.sin(mathAngle);
+            
+            const dist = Math.sqrt((pos.x - mx) ** 2 + (pos.y - my) ** 2);
+            if (dist <= 20) {
+                isHovering = true;
+                canvas.style.cursor = isDragging ? 'grabbing' : 'grab';
+            } else {
+                isHovering = false;
+                canvas.style.cursor = isDragging ? 'grabbing' : 'default';
+            }
+            drawScene(); 
+        }
+
+        function handlePointerDown(e) {
+            checkHover(e);
+            if (isHovering) {
+                isDragging = true;
+                canvas.style.cursor = 'grabbing';
+            }
+        }
+
+        function handlePointerMove(e) {
+            if (isDragging) {
+                e.preventDefault(); 
+                const pos = getPointerPos(e);
+                
+                let dx = pos.x - CX;
+                let dy = CY - pos.y;
+                
+                // GIỚI HẠN GÓC: M phải luôn ở Q1 hoặc Q4
+                if (dx < 0) dx = 0.001; 
+                
+                mathAngle = Math.atan2(dy, dx);
+                drawScene();
+            } else {
+                checkHover(e);
+            }
+        }
+
+        function handlePointerUp() {
+            if (isDragging) {
+                isDragging = false;
+                canvas.style.cursor = isHovering ? 'grab' : 'default';
+                drawScene();
+            }
+        }
+
+        // Đăng ký sự kiện (chuột & cảm ứng)
+        canvas.addEventListener('mousedown', handlePointerDown);
+        canvas.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+
+        canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+        canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+
+        // Khởi tạo hình ảnh
+        drawScene();
+    </script>
+</body>
+</html>
